@@ -1,6 +1,6 @@
 {
   "name": "@exercism/codemirror-lang-arturo",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Arturo language support for CodeMirror",
   "author": {
     "name": "Erik Schierboom",
@@ -46,5 +46,9 @@
     "unplugin-lezer": "^1.0.0",
     "vite": "^5.2.13"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/exercism/codemirror-lang-arturo.git"
+  }
 }
