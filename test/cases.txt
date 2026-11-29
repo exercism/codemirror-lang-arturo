@@ -168,7 +168,7 @@ Program(Block(Integer), Block(Logical,Logical), Block(String, Block(String)))
 
 ==>
 
-Program(Dictionary(KeyValuePair(Key,Value(String)),KeyValuePair(Key,Value(String)),KeyValuePair(Key,Value(Integer))))
+Program(Dictionary(Label,String,Label,String,Label,Integer))
 
 # Function
 
@@ -176,7 +176,122 @@ function [x y][x + y]
 
 ==>
 
-Program(Function(Parameters(Parameter(Word),Parameter(Word)),Block(Word,Symbol,Word)))
+Program(Function(function,Parameters(Parameter(Word),Parameter(Word)),Block(Word,Symbol,Word)))
+
+# Function with types
+
+function [x :integer y :string][x]
+
+==>
+
+Program(Function(function,Parameters(Parameter(Word),Type,Parameter(Word),Type),Block(Word)))
+
+# Function with an arrow body
+
+function [x] -> x
+
+==>
+
+Program(Function(function,Parameters(Parameter(Word)),Symbol,Word))
+
+# Function without parameters
+
+function => [&]
+
+==>
+
+Program(Function(function),Symbol,Block(Symbol))
+
+# Dollar function
+
+$[x][x]
+$[n] -> n
+$ => upper
+
+==>
+
+Program(Function(Symbol,Parameters(Parameter(Word)),Block(Word)),Function(Symbol,Parameters(Parameter(Word)),Symbol,Word),Function(Symbol),Symbol,Word)
+
+# Method
+
+advance: method [][inc x]
+
+==>
+
+Program(Label,Function(method,Parameters,Block(Word,Word)))
+
+# Label
+
+name: "you"
+answer: 42
+
+==>
+
+Program(Label,String,Label,Integer)
+
+# Multiple assignment
+
+[a b]: [1 2]
+
+==>
+
+Program(Block(Word,Word),Symbol,Block(Integer,Integer))
+
+# Attribute
+
+split.lines text
+sort .descending .by: "points" teams
+fold .seed:[] xs
+
+==>
+
+Program(Word,Attribute,Word,Word,Attribute,AttributeLabel,String,Word,Word,AttributeLabel,Block,Word)
+
+# Path
+
+this\direction
+counts\[die - 1]
+teams\[home]\wins
+\x
+this\direction: 1
+grid\0
+
+==>
+
+Program(Path(Word),Path(Block(Word,Symbol,Integer)),Path(Block(Word),Symbol,Word),Path(Symbol,Word),Path(Label),Integer,Path(Integer))
+
+# Literal path
+
+'teams\home
+
+==>
+
+Program(Literal(Path(Word)))
+
+# Quantity
+
+1.5`seconds
+`hr
+
+==>
+
+Program(Floating,Unit,Unit)
+
+# Commas
+
+[1, 2, 3]
+
+==>
+
+Program(Block(Integer,Integer,Integer))
+
+# Nested curly string
+
+{one {two} three}
+
+==>
+
+Program(String)
 
 # Expressions
 

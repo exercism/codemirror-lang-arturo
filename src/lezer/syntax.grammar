@@ -1,3 +1,5 @@
+@precedence { path @right, fn @right }
+
 @top Program { expression* }
 
 @skip { whitespace | LineComment }
@@ -11,13 +13,20 @@ expression {
   String |
   Regex |
   Word |
+  Label |
+  Attribute |
+  AttributeLabel |
+  Path |
   Color |
+  Unit |
   Literal |
   Inline |
   Block |
   Dictionary |
   Function |
-  Symbol
+  Symbol |
+  arrow |
+  backslash
 }
 
 logical {
@@ -30,14 +39,19 @@ number {
 
 null { kw<"null"> }
 
-Type { ":" identifier }
+Literal { "'" (Word | Symbol | Path) }
 
-Literal { "'" (Word | Symbol) }
+// A path reads a value inside a block or dictionary: `this\direction`,
+// `counts\[i - 1]` or, with the `this` left out, `\direction`.
+Path { (pathHead | backslash !path) pathTail }
 
-// TODO: label
-// TODO: attribute
-// TODO: attributeLabel
-// TODO: path
+pathTail {
+  pathHead pathTail |
+  Word |
+  Integer |
+  Label |
+  (Inline | Block) (!path backslash pathTail)?
+}
 
 Word { identifier }
 
@@ -45,27 +59,29 @@ Inline { "(" expression* ")" }
 
 Block { "[" expression* "]" }
 
-Key { identifier }
-Value { expression }
-KeyValuePair { Key ":" Value }
-
-Dictionary { "#[" KeyValuePair* "]" }
+Dictionary { "#[" expression* "]" }
 
 Parameter { Word }
-Parameters { "[" Parameter* "]" }
+Parameters { "[" (Parameter | Type)* "]" }
 
 Function {
-  @specialize<identifier, "function"> Parameters Block
+  (kw<"function"> | kw<"method"> | dollar) (!fn Parameters (Block | arrow expression))?
 }
+
+arrow[@name=Symbol] { "->" }
+dollar[@name=Symbol] { "$" }
+backslash[@name=Symbol] { "\\" }
 
 @skip {} {
   String {
     '"' (Escape | stringContentDoubleQuote)* '"' |
     "«" stringContentSmartQuote* ("\n" | eof) |
     "{:" stringContentMultiline* ":}" |
-    "{" stringContentMultiline* "}" |
-    "------\n" stringContentDash* eof 
+    "{" curlyContent* "}" |
+    "------\n" stringContentDash* eof
   }
+
+  curlyContent { stringContentCurly | "{" curlyContent* "}" }
 }
 
 Regex { "{/" regexContent* "/" ("i" | "m" | "s")* "}" }
@@ -74,35 +90,48 @@ kw<term> { kwn<term, term> }
 kwn<term, name> { @specialize[@name={name}]<identifier, term> }
 
 @tokens {
-  whitespace { @whitespace+ }
+  whitespace { (@whitespace | ",")+ }
   digit { @digit }
   letter { @asciiLetter }
   hex { @digit | $[a-fA-F] }
   eof { @eof}
 
-  Integer { digit+ (("e" | "E") ("+" | "-")? digit+)? }
-  Floating { digit+ "." digit+ }
+  exponent { ("e" | "E") ("+" | "-")? digit+ }
+  Integer { digit+ exponent? }
+  Floating { digit+ "." digit+ exponent? }
   Version { digit+ "." digit+ "." digit+ (letter | digit | "+" | "-" | ".")* }
   @precedence { Version, Floating, Integer }
 
   Color { "#" (hex hex hex hex hex hex | letter+) }
 
+  Unit { "`" (letter | digit | "." | "/")+ }
+
   Char { "'" (Escape | ![']) "'" }
   Escape { "\\" _ }
 
-  stringContentDoubleQuote { ![\\\n"] }
+  stringContentDoubleQuote { ![\\"] }
   stringContentSmartQuote { ![\n] }
-  stringContentMultiline { ![}] }
+  stringContentMultiline { ![:] | ":" ![}] }
+  stringContentCurly { ![{}] }
   stringContentDash { _ }
 
-  regexContent { ![\\\n/] }
+  regexContent { ![\\\n/] | "\\" _ }
 
   @precedence { regexContent, whitespace, LineComment }
 
   identifierChar { letter | "_" }
   identifier { identifierChar (identifierChar | digit | "?")* }
 
-  Symbol { "<=" | "=>" | "<=>" | "<<=" | "=>>" | "<<=>>" | "<-" | "->" | "<->" | "<<-" | "->>" | "<<->>" | "-<" | ">-" | ">-<" | "-<<" | ">>-" | ">>-<<" | "<<" | ">>" | "<<<" | ">>>" | "<--" | "-->" | "<-->" | "<==" | "==>" | "<==>" | "<~" | "~>" | "<~>" | "|>" | "<|" | "<|>" | "=<" | ">=" | "<>" | "<:" | "-:" | ">:" | "~" | "!" | "!!" | "?" | "??" | "@" | "##" | "###" | "####" | "#####" | "######" | "$" | "%" | "^" | "&" | "*" | "**" | "-" | "--" | "=" | "==" | "=~" | "+" | "++" | "<" | ">" | "/" | "/%" | "//" | "\\" | "\\\\" | "|" | "|-" | "|=" | ".." | "..." | "./" | "::" | ":=" | "||" | "∅" | "∞" | "∑" | "∏" | "∩" | "∪" | "⊂" | "⊃" | "⊆" | "⊇" | "∈" | "∉" | "∧" | "∨" | "⊻" | "⊼" | "¬" }
+  Type { ":" identifier }
+  Label { identifier ":" }
+  pathHead { identifier "\\" }
+  Attribute { "." identifier }
+  AttributeLabel { "." identifier ":" }
+  @precedence { Label, pathHead, identifier }
+  @precedence { AttributeLabel, Attribute }
+  @precedence { Type, Color, "->", Symbol }
+
+  Symbol { "<=" | "=>" | "<=>" | "<<=" | "=>>" | "<<=>>" | "<-" | "<->" | "<<-" | "->>" | "<<->>" | "-<" | ">-" | ">-<" | "-<<" | ">>-" | ">>-<<" | "<<" | ">>" | "<<<" | ">>>" | "<--" | "-->" | "<-->" | "<==" | "==>" | "<==>" | "<~" | "~>" | "<~>" | "|>" | "<|" | "<|>" | "=<" | ">=" | "<>" | "<:" | "-:" | ">:" | "~" | "!" | "!!" | "?" | "??" | "@" | "#" | "##" | "###" | "####" | "#####" | "######" | "%" | "^" | "&" | "*" | "**" | "-" | "--" | "=" | "==" | "=~" | "+" | "++" | "<" | ">" | "/" | "/%" | "//" | "/\\" | "\\\\" | "|" | "|-" | "|=" | "||" | ".." | "..." | "./" | ":" | "::" | ":=" | "∅" | "∞" | "∑" | "∏" | "∩" | "∪" | "⊂" | "⊃" | "⊆" | "⊇" | "∈" | "∉" | "∧" | "∨" | "⊻" | "⊼" | "¬" | "ø" }
 
   LineComment { ";" ![\n]* }
 }
