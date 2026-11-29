@@ -8,19 +8,28 @@ import {
   delimitedIndent,
 } from "@codemirror/language";
 import { styleTags, tags as t } from "@lezer/highlight";
+import { arturoCompletion, localCompletionSource } from "./complete";
+
+export { localCompletionSource, snippets } from "./complete";
 
 export const arturoLanguage = LRLanguage.define({
   name: "arturo",
   parser: parser.configure({
     props: [
       indentNodeProp.add({
-        Application: delimitedIndent({ closing: ")", align: false }),
+        Inline: delimitedIndent({ closing: ")", align: false }),
+        "Block Dictionary Parameters": delimitedIndent({ closing: "]", align: false }),
       }),
       foldNodeProp.add({
-        Application: foldInside,
+        "Inline Block Dictionary": foldInside,
       }),
       styleTags({
         Word: t.variableName,
+        Label: t.definition(t.variableName),
+        "Parameter/Word": t.definition(t.variableName),
+        "Dictionary/Label Path/Label AttributeLabel Attribute": t.propertyName,
+        "function method": t.definitionKeyword,
+        Unit: t.unit,
         Logical: t.bool,
         String: t.string,
         LineComment: t.lineComment,
@@ -31,13 +40,12 @@ export const arturoLanguage = LRLanguage.define({
         Floating: t.float,
         Color: t.atom,
         "( )": t.paren,
-        "[ ]": t.squareBracket,
+        "[ ] #[": t.squareBracket,
         "{ }": t.brace,
         Escape: t.escape,
         Regex: t.regexp,
         "Literal SymbolLiteral": t.atom,
         Function: t.function(t.definition(t.variableName)),
-        Key: t.function(t.propertyName),
         Symbol: t.atom,
       }),
     ],
@@ -48,5 +56,8 @@ export const arturoLanguage = LRLanguage.define({
 });
 
 export function arturo() {
-  return new LanguageSupport(arturoLanguage);
+  return new LanguageSupport(arturoLanguage, [
+    arturoLanguage.data.of({ autocomplete: arturoCompletion }),
+    arturoLanguage.data.of({ autocomplete: localCompletionSource }),
+  ]);
 }

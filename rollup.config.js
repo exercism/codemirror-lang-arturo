@@ -5,6 +5,8 @@ import { lezer } from "@lezer/generator/rollup";
 export default {
   input: "src/index.ts",
   external: [
+    "@codemirror/autocomplete",
+    "@codemirror/state",
     "@codemirror/language",
     "@lezer/highlight",
     "@lezer/lr",
