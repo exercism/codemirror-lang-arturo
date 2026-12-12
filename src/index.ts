@@ -25,8 +25,11 @@ export const arturoLanguage = LRLanguage.define({
       }),
       styleTags({
         Word: t.variableName,
+        Builtin: t.keyword,
+        Constant: t.atom,
+        "Literal/Word/Builtin Literal/Word/Constant Path/Word/Builtin Path/Word/Constant": t.variableName,
         Label: t.definition(t.variableName),
-        "Parameter/Word": t.definition(t.variableName),
+        "Parameter/Word Parameter/Word/Builtin Parameter/Word/Constant": t.definition(t.variableName),
         "Dictionary/Label Path/Label AttributeLabel Attribute": t.propertyName,
         "function method": t.definitionKeyword,
         Unit: t.unit,

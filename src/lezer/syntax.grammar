@@ -53,7 +53,7 @@ pathTail {
   (Inline | Block) (!path backslash pathTail)?
 }
 
-Word { identifier }
+Word { identifier | Builtin | Constant }
 
 Inline { "(" expression* ")" }
 
@@ -85,6 +85,8 @@ backslash[@name=Symbol] { "\\" }
 }
 
 Regex { "{/" regexContent* "/" ("i" | "m" | "s")* "}" }
+
+@external specialize {identifier} specializeIdentifier from "../tokens" { Builtin, Constant }
 
 kw<term> { kwn<term, term> }
 kwn<term, name> { @specialize[@name={name}]<identifier, term> }

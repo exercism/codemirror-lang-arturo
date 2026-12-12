@@ -210,7 +210,7 @@ $ => upper
 
 ==>
 
-Program(Function(Symbol,Parameters(Parameter(Word)),Block(Word)),Function(Symbol,Parameters(Parameter(Word)),Symbol,Word),Function(Symbol),Symbol,Word)
+Program(Function(Symbol,Parameters(Parameter(Word)),Block(Word)),Function(Symbol,Parameters(Parameter(Word)),Symbol,Word),Function(Symbol),Symbol,Word(Builtin))
 
 # Method
 
@@ -218,7 +218,7 @@ advance: method [][inc x]
 
 ==>
 
-Program(Label,Function(method,Parameters,Block(Word,Word)))
+Program(Label,Function(method,Parameters,Block(Word(Builtin),Word)))
 
 # Label
 
@@ -245,7 +245,7 @@ fold .seed:[] xs
 
 ==>
 
-Program(Word,Attribute,Word,Word,Attribute,AttributeLabel,String,Word,Word,AttributeLabel,Block,Word)
+Program(Word(Builtin),Attribute,Word,Word(Builtin),Attribute,AttributeLabel,String,Word,Word(Builtin),AttributeLabel,Block,Word)
 
 # Path
 
@@ -303,3 +303,29 @@ x * y
 ==>
 
 Program(Word,Symbol,Word,Word,Symbol,Word,Word,Symbol,Word,Word,Symbol,Word)
+
+# Builtin
+
+when [x > 0 -> print "positive"]
+
+==>
+
+Program(Word(Builtin),Block(Word,Symbol,Integer,Symbol,Word(Builtin),String))
+
+# Constant
+
+case x [1 -> pi _ -> any]
+print [tau epsilon CtrlC typeError]
+
+==>
+
+Program(Word(Builtin),Word,Block(Integer,Symbol,Word(Constant),Word(Constant),Symbol,Word(Constant)),Word(Builtin),Block(Word(Constant),Word(Constant),Word(Constant),Word(Constant)))
+
+# Builtin names as parameters, literals and path members
+
+f: function [size][this\size]
+loop xs 'max -> print max
+
+==>
+
+Program(Label,Function(function,Parameters(Parameter(Word(Builtin))),Block(Path(Word(Builtin)))),Word(Builtin),Word,Literal(Word(Builtin)),Symbol,Word(Builtin),Word(Builtin))
