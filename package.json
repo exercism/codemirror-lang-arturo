@@ -1,6 +1,6 @@
 {
   "name": "@exercism/codemirror-lang-arturo",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Arturo language support for CodeMirror",
   "author": {
     "name": "Erik Schierboom",
