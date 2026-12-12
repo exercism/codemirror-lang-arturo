@@ -12,4 +12,9 @@ This repo contains the grammar for the [Arturo language](https://arturo-lang.io/
 - The types after a `:`, including types defined with `define`.
 - The fields and methods of a type after `this\`, and the keys of a dictionary after `name\`.
 
-The list of builtins in `src/builtins.ts` comes from Arturo's own source. To update it, clone https://github.com/arturo-lang/arturo and run `bun scripts/generate-builtins.ts <path to the clone>`.
+## Builtins and constants
+
+The editor highlights Arturo's builtin functions as keywords and its constants (such as `any`, `pi` and `_`) as atoms.
+Autocomplete offers them too.
+The list of builtins and constants in `src/builtins.ts` comes from the source of Arturo 0.11.0.
+To update it, clone https://github.com/arturo-lang/arturo at the release's tag and run `bun scripts/generate-builtins.ts <path to the clone>`.

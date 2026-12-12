@@ -9,7 +9,7 @@ import {
 import { syntaxTree } from "@codemirror/language";
 import { EditorState, Text } from "@codemirror/state";
 import { SyntaxNode } from "@lezer/common";
-import { builtins } from "./builtins";
+import { builtins, constants } from "./builtins";
 
 const dontComplete = [
   "String",
@@ -103,12 +103,8 @@ export const snippets: readonly Completion[] = [
 ];
 
 const keywords: readonly Completion[] = [
-  "true",
-  "false",
-  "maybe",
-  "null",
   "this",
-  "any",
+  ...constants,
 ].map((label) => ({ label, type: "keyword" }));
 
 const builtinOptions: readonly Completion[] = builtins.map(
