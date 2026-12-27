@@ -8,8 +8,9 @@ import {
 } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
 import { EditorState, Text } from "@codemirror/state";
+import { EditorView, hoverTooltip } from "@codemirror/view";
 import { SyntaxNode } from "@lezer/common";
-import { builtins, constants } from "./builtins";
+import { type Builtin, builtins, constants, modules, typeLists } from "./builtins";
 
 const dontComplete = [
   "String",
@@ -103,78 +104,156 @@ export const snippets: readonly Completion[] = [
 ];
 
 const keywords: readonly Completion[] = [
-  "this",
-  ...constants,
-].map((label) => ({ label, type: "keyword" }));
+  { label: "this", type: "keyword" },
+  ...constants.map<Completion>(([label, moduleId, summary]) => ({
+    label,
+    type: "keyword",
+    info: () => builtinInfo(document, label, modules[moduleId], summary),
+  })),
+];
 
-const builtinOptions: readonly Completion[] = builtins.map(
-  ([label, module, args]) => ({
+const builtinOptions: readonly Completion[] = builtins.map((builtin) => {
+  const [label, , args] = builtin;
+  return {
     label,
     type: "function",
     detail: args,
-    info: module,
-  })
-);
+    info: () => builtinInfo(document, ...functionHelp(builtin)),
+  };
+});
 
-const attributes = new Map<string, readonly Completion[]>(
-  builtins
-    .filter(([, , , attrs]) => attrs)
-    .map(([name, , , attrs]) => [
-      name,
-      attrs.split(" ").map((attr) => ({
-        label: "." + attr,
-        type: "property",
-      })),
-    ])
-);
+function functionHelp(
+  [name, moduleId, args, , argumentTypes, returnType, summary]: Builtin
+): [string, string, string] {
+  const names = args.split(" ");
+  const parameters = argumentTypes.map((typeId, i) => `${names[i]}: ${typeLists[typeId]}`);
+  const returns = returnType === 0 ? "" : ` → ${typeLists[returnType]}`;
+  return [`${name} [${parameters.join(", ")}]${returns}`, modules[moduleId], summary];
+}
 
-const types: readonly string[] = [
-  "null",
-  "logical",
-  "integer",
-  "floating",
-  "complex",
-  "rational",
-  "version",
-  "type",
-  "char",
-  "string",
-  "word",
-  "literal",
-  "label",
-  "attribute",
-  "attributeLabel",
-  "path",
-  "pathLabel",
-  "pathLiteral",
-  "symbol",
-  "symbolLiteral",
-  "unit",
-  "quantity",
-  "error",
-  "errorKind",
-  "regex",
-  "color",
-  "date",
-  "binary",
-  "dictionary",
-  "object",
-  "store",
-  "function",
-  "method",
-  "inline",
-  "block",
-  "module",
-  "range",
-  "database",
-  "socket",
-  "bytecode",
-  "task",
-  "event",
-  "channel",
-  "nothing",
-  "any",
+function builtinInfo(doc: Document, signature: string, module: string, summary: string) {
+  const dom = doc.createElement("div");
+  dom.className = "cm-arturo-builtin-info";
+  const heading = dom.appendChild(doc.createElement("code"));
+  heading.textContent = signature;
+  if (summary) dom.appendChild(doc.createElement("div")).textContent = summary;
+  dom.appendChild(doc.createElement("small")).textContent = module;
+  return dom;
+}
+
+const builtinsByName = new Map(builtins.map((builtin) => [builtin[0], builtin]));
+const constantsByName = new Map(constants.map((constant) => [constant[0], constant]));
+
+function helpAt(state: EditorState, node: SyntaxNode): [string, string, string] | null {
+  if (node.name === "Type") {
+    const label = text(state.doc, node);
+    const summary = builtinTypes.get(label.slice(1));
+    return summary ? [label, "Builtin type", summary] : null;
+  }
+
+  if (node.name === "Attribute" || node.name === "AttributeLabel") {
+    const owner = attributeOwner(state, node.from);
+    if (!owner) return null;
+    const [builtin, moduleId, , attrs] = owner;
+    const name = text(state.doc, node).slice(1);
+    const attr = attrs.find(([label]) => label === name);
+    return attr ? [`${builtin}.${attr[0]} ${typeLists[attr[1]]}`, modules[moduleId], attr[2]] : null;
+  }
+
+  const isFunction = node.name === "Builtin" || node.name === "function" || node.name === "method";
+  const isConstant = node.name === "Constant" || node.name === "Logical" || node.name === "null";
+  if (!isFunction && !isConstant) return null;
+  const context = node.parent?.parent?.name;
+  if (context === "Literal" || context === "Path" || context === "Parameter") return null;
+  const name = text(state.doc, node);
+  if (localNames(state, node.from + 1).some((local) => local.label === name)) return null;
+
+  if (isFunction) {
+    const builtin = builtinsByName.get(name);
+    return builtin ? functionHelp(builtin) : null;
+  }
+  const constant = constantsByName.get(name === "_" ? "any" : name);
+  return constant ? [name, modules[constant[1]], constant[2]] : null;
+}
+
+export const builtinHelp = [
+  hoverTooltip((view, pos, side) => {
+    const node = syntaxTree(view.state).resolveInner(pos, side);
+    const help = helpAt(view.state, node);
+    if (!help) return null;
+    return {
+      pos: node.from,
+      end: node.to,
+      above: true,
+      create: () => ({ dom: builtinInfo(view.dom.ownerDocument, ...help) }),
+    };
+  }, { hideOnChange: true }),
+  EditorView.baseTheme({
+    ".cm-arturo-builtin-info": {
+      maxWidth: "min(32rem, 65vw)",
+      padding: "0.5em 0.75em",
+      overflowWrap: "anywhere",
+    },
+    ".cm-arturo-builtin-info code": { whiteSpace: "normal" },
+    ".cm-arturo-builtin-info div": { marginTop: "0.35em" },
+  }),
 ];
+
+// Arturo 0.11.0 ValueKind names, with short descriptions for the editor.
+const builtinTypes = new Map([
+  ["null", "The type of null, Arturo's empty value."],
+  ["logical", "A truth value that can be true, false, or maybe."],
+  ["integer", "A whole number, such as -3 or 42."],
+  ["floating", "A floating-point number, such as 3.5 or 2e3."],
+  ["complex", "A number with real and imaginary parts."],
+  ["rational", "An exact fraction with an integer numerator and denominator."],
+  ["version", "A version number, such as 1.2.3."],
+  ["type", "A value representing a builtin or user-defined type."],
+  ["char", "A single character, such as 'a'."],
+  ["string", "A sequence of Unicode characters."],
+  ["word", "An identifier, such as count."],
+  ["literal", "A quoted identifier, such as 'count."],
+  ["label", "An identifier ending in a colon, used to assign a value."],
+  ["attribute", "A flag on a call, such as .lines in split.lines."],
+  ["attributeLabel", "A named call option that takes a value after its colon."],
+  ["path", "An access path, such as person\\name."],
+  ["pathLabel", "A path ending in a colon, used for assignment."],
+  ["pathLiteral", "A quoted path, such as 'person\\name."],
+  ["symbol", "A punctuation token, such as + or ->."],
+  ["symbolLiteral", "A quoted symbol, such as '++."],
+  ["unit", "A unit of measurement, such as meters or seconds."],
+  ["quantity", "A numeric value with a unit of measurement."],
+  ["error", "An error value with a message and an error kind."],
+  ["errorKind", "A category of error."],
+  ["regex", "A regular expression for matching text."],
+  ["color", "A color, such as #red or #0077BB."],
+  ["date", "A date and time value."],
+  ["binary", "A sequence of bytes."],
+  ["dictionary", "An ordered collection of key-value pairs."],
+  ["object", "An instance of a user-defined type."],
+  ["store", "A persistent collection of key-value pairs."],
+  ["function", "A callable value with parameters and a body."],
+  ["method", "A callable value that operates on an object."],
+  ["inline", "An inline block of expressions enclosed in parentheses."],
+  ["block", "A group of values or expressions enclosed in square brackets."],
+  ["module", "A value that groups definitions under a shared scope."],
+  ["range", "A sequence defined by bounds and a step."],
+  ["database", "A connection to a database."],
+  ["socket", "A network socket."],
+  ["bytecode", "Compiled Arturo instructions."],
+  ["task", "A unit of concurrent work."],
+  ["event", "A named event that can notify handlers."],
+  ["channel", "Passes values between concurrent tasks."],
+  ["pointer", "A native memory address used when calling foreign code."],
+  ["nothing", "Indicates that a builtin returns no value."],
+  ["any", "Accepts a value of any type."],
+]);
+
+const builtinTypeOptions = [...builtinTypes].map<Completion>(([name, summary]) => ({
+  label: `:${name}`,
+  type: "type",
+  info: () => builtinInfo(document, `:${name}`, "Builtin type", summary),
+}));
 
 function text(doc: Text, node: SyntaxNode) {
   return doc.sliceString(node.from, node.to);
@@ -284,28 +363,41 @@ function typeCompletion(context: CompletionContext): CompletionResult | null {
   let before = context.matchBefore(/(^|[\s(\[]):[A-Za-z_]*\w*$/);
   if (!before) return null;
   let from = before.text.startsWith(":") ? before.from : before.from + 1;
-  let options = types
-    .map((t): Completion => ({ label: ":" + t, type: "type" }))
-    .concat(definedTypes(context.state));
+  let options = builtinTypeOptions.concat(definedTypes(context.state));
   return { from, options, validFor: /^:[A-Za-z_]*\w*$/ };
 }
 
 // Attributes of the function call before the cursor: `split.|` or
 // `sort .descending .|`.
 function attributeCompletion(context: CompletionContext): CompletionResult | null {
-  let before = context.matchBefore(/\.[A-Za-z_]*\w*$/);
+  const before = context.matchBefore(/\.[A-Za-z_]*\w*$/);
   if (!before) return null;
-  let doc = context.state.doc;
-  let prev: SyntaxNode | null = syntaxTree(context.state).resolveInner(before.from, -1);
-  if (containers.includes(prev.name)) prev = prev.childBefore(before.from);
+  const owner = attributeOwner(context.state, before.from);
+  if (!owner) return null;
+  const [name, moduleId, , attrs] = owner;
+  if (!attrs.length) return null;
+
+  const options = attrs.map(([attr, typeId, summary]) => ({
+    label: "." + attr,
+    type: "property",
+    info: () => builtinInfo(document, `${name}.${attr} ${typeLists[typeId]}`, modules[moduleId], summary),
+  }));
+  return { from: before.from, options, validFor: /^\.[\w?]*:?$/ };
+}
+
+function attributeOwner(state: EditorState, from: number) {
+  let prev: SyntaxNode | null = syntaxTree(state).resolveInner(from, -1);
+  if (containers.includes(prev.name)) prev = prev.childBefore(from);
   else while (prev.parent && !containers.includes(prev.parent.name)) prev = prev.parent;
   for (let steps = 0; prev && steps < 6; steps++, prev = prev.prevSibling) {
-    if (prev.name == "Word") {
-      let options = attributes.get(text(doc, prev));
-      return options ? { from: before.from, options, validFor: /^\.[\w?]*:?$/ } : null;
+    const head = prev.firstChild;
+    if (prev.name === "Word" || (prev.name === "Function" && head?.to === prev.to)) {
+      const name = text(state.doc, prev);
+      const builtin = builtinsByName.get(name);
+      if (builtin && !localNames(state, prev.from + 1).some((local) => local.label === name)) return builtin;
+      return undefined;
     }
   }
-  return null;
 }
 
 // The fields of a type defined in the file, for `this\|` or `\|`, and the

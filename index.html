@@ -4,17 +4,73 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Arturo playground</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        color: #182a23;
+        background: #f3f5f0;
+      }
+      body { margin: 0; }
+      main { max-width: 62rem; margin: 0 auto; padding: clamp(1rem, 5vw, 4rem); }
+      h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -0.04em; }
+      p { margin: 0.6rem 0 1.5rem; max-width: 40rem; line-height: 1.55; color: #46564d; }
+      .playground {
+        border: 1px solid #cbd6ce;
+        border-radius: 0.8rem;
+        background: #fff;
+        box-shadow: 0 0.7rem 2rem rgb(24 42 35 / 8%);
+      }
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        padding: 0.8rem 1rem;
+        border-bottom: 1px solid #dbe2db;
+        font-size: 0.9rem;
+      }
+      button {
+        border: 0;
+        border-radius: 0.35rem;
+        padding: 0.55rem 0.85rem;
+        color: #fff;
+        background: #21543f;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover { background: #163d2d; }
+      #editor .cm-editor { height: min(64vh, 42rem); font-size: 0.95rem; }
+    </style>
   </head>
   <body>
-    <div id=editor></div>
+    <main>
+      <h1>Arturo playground</h1>
+      <p>Hover over <code>split</code>, <code>.lines</code>, <code>pi</code>, or <code>:logical</code> to see their documentation. Type <code>split.li</code> or <code>:log</code> on a new line to try completion.</p>
+      <section class="playground" aria-label="Arturo editor playground">
+        <div class="toolbar">
+          <strong>example.art</strong>
+          <button id="complete" type="button">Show completions</button>
+        </div>
+        <div id="editor"></div>
+      </section>
+    </main>
     <script type="module">
         import {basicSetup, EditorView} from "codemirror"
-        import {EditorState, Compartment} from "@codemirror/state"
+        import {startCompletion} from "@codemirror/autocomplete"
         import {arturo} from "./src/index.ts"
 
-        window.view = new EditorView({
-            doc: 
-`; Logical
+        const view = window.view = new EditorView({
+            doc:
+`numbers: [3 1 2]
+words: split.lines "hello Arturo"
+doubled: map numbers 'n -> n * 2
+print doubled
+print pi
+flip: function [value :logical][not value]
+
+; Logical
 
 true
 false
@@ -143,10 +199,15 @@ notation
             extensions: [
                 basicSetup,
                 arturo(),
+                EditorView.contentAttributes.of({"aria-label": "Arturo code"}),
             ],
             parent: document.querySelector("#editor"),
         });
 
+        document.querySelector("#complete").addEventListener("click", () => {
+            view.focus();
+            startCompletion(view);
+        });
     </script>
   </body>
 </html>

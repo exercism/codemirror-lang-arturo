@@ -8,7 +8,7 @@ import {
   delimitedIndent,
 } from "@codemirror/language";
 import { styleTags, tags as t } from "@lezer/highlight";
-import { arturoCompletion, localCompletionSource } from "./complete";
+import { arturoCompletion, builtinHelp, localCompletionSource } from "./complete";
 
 export { localCompletionSource, snippets } from "./complete";
 
@@ -62,5 +62,6 @@ export function arturo() {
   return new LanguageSupport(arturoLanguage, [
     arturoLanguage.data.of({ autocomplete: arturoCompletion }),
     arturoLanguage.data.of({ autocomplete: localCompletionSource }),
+    builtinHelp,
   ]);
 }
