@@ -7,6 +7,7 @@ export default {
   external: [
     "@codemirror/autocomplete",
     "@codemirror/state",
+    "@codemirror/view",
     "@codemirror/language",
     "@lezer/highlight",
     "@lezer/lr",

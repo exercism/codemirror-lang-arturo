@@ -9,7 +9,7 @@ const builtinNames = new Set(
 );
 
 // `_` is the alias of `any`.
-const constantNames = new Set(["_", ...constants.filter((name) => !ownWords.includes(name))]);
+const constantNames = new Set(["_", ...constants.map(([name]) => name).filter((name) => !ownWords.includes(name))]);
 
 export function specializeIdentifier(name: string) {
   if (constantNames.has(name)) return Constant;
